@@ -1,7 +1,7 @@
 name: Verified main image
 on:
   push:
-    branches: [main]
+    branches: [main, ci/verified-main-image]
   pull_request:
     branches: [main]
     paths:
@@ -25,10 +25,12 @@ jobs:
             --label org.opencontainers.image.source="$GITHUB_REPOSITORY" \
             --iidfile "$RUNNER_TEMP/image.id" .
           cd "$RUNNER_TEMP"
+          test "$(docker image inspect -f '{{.Architecture}}' "$(cat image.id)")" = amd64
+          docker run --rm --network none --entrypoint /bin/sh "$(cat image.id)" -c 'test -x /app/sub2api'
           docker save "$(cat image.id)" | gzip -1 > image.tar.gz
           sha256sum image.tar.gz image.id > SHA256SUMS
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: linux-amd64-${{ github.sha }}
           path: |
